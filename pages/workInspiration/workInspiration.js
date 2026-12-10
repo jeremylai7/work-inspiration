@@ -1,4 +1,5 @@
 const HOLIDAY_API_URL = 'https://timor.tech/api/holiday/info/';
+const DESKTOP_GUIDE_DATE_KEY = 'workInspirationDesktopGuideDate';
 const app = getApp();
 
 Page({
@@ -10,6 +11,7 @@ Page({
     progressPercent: '0.0',
     progressWidth: '0%',
     remainingWorkTime: '',
+    desktopGuide: null,
     onlineCount: app.globalData.onlineCount,
     twoSecondAmount: '0.0222',
     bonusPulse: false,
@@ -52,8 +54,12 @@ Page({
       ? storedPreference
       : 'auto';
     const storedConfig = wx.getStorageSync('workInspirationConfig') || {};
-    const salaryHidden = wx.getStorageSync('salaryHidden') === true;
-    const incomeHidden = wx.getStorageSync('incomeHidden') === true;
+    const salaryHidden = typeof storedConfig.salaryHidden === 'boolean'
+      ? storedConfig.salaryHidden
+      : wx.getStorageSync('salaryHidden') === true;
+    const incomeHidden = typeof storedConfig.incomeHidden === 'boolean'
+      ? storedConfig.incomeHidden
+      : wx.getStorageSync('incomeHidden') === true;
     const config = {
       monthlySalary: storedConfig.monthlySalary || this.data.monthlySalary,
       workDaysPerMonth: this.normalizeWorkDays(storedConfig.workDaysPerMonth, this.data.workDaysPerMonth),
@@ -100,6 +106,46 @@ Page({
   onShow() {
     this.updateOnlineCount(app.globalData.onlineCount);
     this.startTimers();
+    clearTimeout(this.desktopGuideDelayTimer);
+    if (!this.data.isCompactMode) {
+      this.desktopGuideDelayTimer = setTimeout(() => this.showDesktopGuide(), 2500);
+    }
+  },
+
+  showDesktopGuide() {
+    if (this.data.isCompactMode || typeof wx.getMenuButtonBoundingClientRect !== 'function') return;
+
+    const today = this.getDateKey(new Date());
+    if (this.desktopGuideDate === today) return;
+
+    const menu = wx.getMenuButtonBoundingClientRect();
+    const { windowWidth } = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    if (!menu || !(menu.width > 0 && menu.bottom > 0 && menu.right >= menu.width && windowWidth >= menu.right)) return;
+
+    try {
+      if (wx.getStorageSync(DESKTOP_GUIDE_DATE_KEY) === today) return;
+      wx.setStorageSync(DESKTOP_GUIDE_DATE_KEY, today);
+    } catch (error) {
+      console.warn('桌面引导缓存不可用', error);
+    }
+
+    const menuRight = windowWidth - menu.right;
+    const right = Math.max(10, menuRight);
+    const maxWidth = windowWidth - right - 10;
+    this.desktopGuideDate = today;
+    this.setData({
+      desktopGuide: {
+        style: `top: ${menu.bottom + 16}px; right: ${right}px; max-width: ${maxWidth}px;`,
+        arrowRight: menuRight - right + menu.width * .75
+      }
+    });
+    this.desktopGuideTimer = setTimeout(() => this.hideDesktopGuide(), 5000);
+  },
+
+  hideDesktopGuide() {
+    clearTimeout(this.desktopGuideDelayTimer);
+    clearTimeout(this.desktopGuideTimer);
+    if (this.data.desktopGuide) this.setData({ desktopGuide: null });
   },
 
   updateOnlineCount(onlineCount) {
@@ -107,10 +153,12 @@ Page({
   },
 
   onHide() {
+    this.hideDesktopGuide();
     this.clearTimers();
   },
 
   onUnload() {
+    this.hideDesktopGuide();
     this.clearTimers();
     if (wx.offWindowResize && this.windowResizeHandler) {
       wx.offWindowResize(this.windowResizeHandler);
@@ -172,8 +220,12 @@ Page({
             morningEnd: this.normalizeConfigTime(remoteConfig.morningEndTime, this.data.morningEnd),
             afternoonStart: this.normalizeConfigTime(remoteConfig.afternoonStartTime, this.data.afternoonStart),
             afternoonEnd: this.normalizeConfigTime(remoteConfig.afternoonEndTime, this.data.afternoonEnd),
-            salaryHidden: this.data.salaryHidden,
-            incomeHidden: this.data.incomeHidden
+            salaryHidden: typeof remoteConfig.salaryHidden === 'boolean'
+              ? remoteConfig.salaryHidden
+              : this.data.salaryHidden,
+            incomeHidden: typeof remoteConfig.incomeHidden === 'boolean'
+              ? remoteConfig.incomeHidden
+              : this.data.incomeHidden
           };
 
           wx.setStorageSync('workInspirationConfig', config);
