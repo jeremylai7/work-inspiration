@@ -3,6 +3,6 @@
   "projectname": "work-inspiration",
   "setting": {
     "compileHotReLoad": false,
-    "urlCheck": false
+    "urlCheck": true
   }
 }
