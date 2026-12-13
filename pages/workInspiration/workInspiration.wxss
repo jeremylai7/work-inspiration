@@ -27,6 +27,59 @@ page {
   font-weight: 700;
 }
 
+.shortcut-tip-row {
+  position: absolute;
+  z-index: 10;
+  top: calc(100%);
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.shortcut-tip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(255, 241, 214, .8);
+  color: #60482e;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .18);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.shortcut-tip::before {
+  position: absolute;
+  top: -6px;
+  right: 60px;
+  width: 0;
+  height: 0;
+  border-right: 6px solid transparent;
+  border-bottom: 6px solid rgba(255, 241, 214, .8);
+  border-left: 6px solid transparent;
+  content: "";
+}
+
+.shortcut-tip-text {
+  min-width: 0;
+  font-weight: 700;
+}
+
+.shortcut-tip-close {
+  flex-shrink: 0;
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid #dfcba9;
+  color: #806243;
+  font-size: 19px;
+  pointer-events: auto;
+}
+
 .content {
   padding: 20rpx 18rpx 60rpx;
   background: #080a12;

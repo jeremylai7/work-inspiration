@@ -11,6 +11,12 @@
     >
       <text class="desktop-mode-label">{{isCompactMode ? '展开页面' : '卡片模式'}}</text>
     </view>
+    <view wx:if="{{showShortcutTip}}" class="shortcut-tip-row">
+      <view class="shortcut-tip">
+        <text class="shortcut-tip-text">点击「添加小程序」，下次更快找到</text>
+        <view class="shortcut-tip-close" aria-role="button" aria-label="关闭添加提示" catchtap="closeShortcutTip">×</view>
+      </view>
+    </view>
   </view>
 
   <view class="content">

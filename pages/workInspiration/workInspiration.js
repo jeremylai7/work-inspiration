@@ -1,5 +1,7 @@
 const HOLIDAY_API_URL = 'https://timor.tech/api/holiday/info/';
+const SHORTCUT_TIP_DATE_KEY = 'workInspirationShortcutTipDate';
 const app = getApp();
+let shortcutTipShownDate = '';
 
 Page({
   data: {
@@ -10,6 +12,7 @@ Page({
     progressPercent: '0.0',
     progressWidth: '0%',
     remainingWorkTime: '',
+    showShortcutTip: false,
     onlineCount: app.globalData.onlineCount,
     twoSecondAmount: '0.0222',
     bonusPulse: false,
@@ -99,6 +102,59 @@ Page({
     if (wx.onWindowResize) {
       wx.onWindowResize(this.windowResizeHandler);
     }
+    this.checkShortcutTip();
+  },
+
+  checkShortcutTip() {
+    if (typeof wx.checkIsAddedToMyMiniProgram !== 'function') {
+      return;
+    }
+
+    const today = this.getDateKey(new Date());
+    if (shortcutTipShownDate === today) {
+      return;
+    }
+    try {
+      if (wx.getStorageSync(SHORTCUT_TIP_DATE_KEY) === today) {
+        return;
+      }
+    } catch (error) {
+      console.warn('读取添加提示日期失败', error);
+    }
+
+    this.shortcutTipCheckPending = true;
+    wx.checkIsAddedToMyMiniProgram({
+      success: ({ added }) => {
+        if (!this.shortcutTipCheckPending || added !== false) {
+          return;
+        }
+
+        const shownDate = this.getDateKey(new Date());
+        if (shortcutTipShownDate === shownDate) {
+          return;
+        }
+
+        this.setData({ showShortcutTip: true });
+        shortcutTipShownDate = shownDate;
+        try {
+          wx.setStorageSync(SHORTCUT_TIP_DATE_KEY, shownDate);
+        } catch (error) {
+          console.warn('保存添加提示日期失败', error);
+        }
+        this.shortcutTipTimer = setTimeout(() => this.closeShortcutTip(), 5000);
+      },
+      complete: () => {
+        this.shortcutTipCheckPending = false;
+      }
+    });
+  },
+
+  closeShortcutTip() {
+    this.shortcutTipCheckPending = false;
+    clearTimeout(this.shortcutTipTimer);
+    if (this.data.showShortcutTip) {
+      this.setData({ showShortcutTip: false });
+    }
   },
 
   onShow() {
@@ -111,10 +167,12 @@ Page({
   },
 
   onHide() {
+    this.closeShortcutTip();
     this.clearTimers();
   },
 
   onUnload() {
+    this.closeShortcutTip();
     this.clearTimers();
     if (wx.offWindowResize && this.windowResizeHandler) {
       wx.offWindowResize(this.windowResizeHandler);
