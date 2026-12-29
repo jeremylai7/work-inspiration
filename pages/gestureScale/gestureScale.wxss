@@ -1,0 +1,9 @@
+page {
+  background-color: #110d0a;
+}
+
+.sand-canvas {
+  display: block;
+  width: 100%;
+  height: 100vh;
+}
