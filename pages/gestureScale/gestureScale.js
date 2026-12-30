@@ -24,33 +24,36 @@ Page({
   },
   onShow() {
     this.startSand();
+    this.startHandTracking();
   },
 
   onHide() {
     this.stopSand();
+    this.stopHandTracking();
   },
 
   onUnload() {
     this.stopSand();
+    this.stopHandTracking();
   },
-  createParticles(width,height) {
+
+  createParticles(width, height) {
     const colors = ['#d98529', '#f1c15b', '#ffd36f', '#fff4d8'];
-    const spreadX = width * 0.38;
-    const spreadY = Math.min(height * 0.22,width * 0.32);
+    const spreadX = width * 0.46;
+    const spreadY = height * 0.36;
     const particles = [];
-    for(let i = 0;i < 360;i++) {
-      // 随机选一个方向和距离，让颗粒向中心聚集
-      const angle = Math.random() * Math.PI * 2;
-      const distance = Math.pow(Math.random(),0.7);
+
+    for (let i = 0; i < 800; i++) {
       particles.push({
-        offsetX: Math.cos(angle) * distance * spreadX,
-        offsetY: Math.sin(angle) * distance * spreadY,
+        offsetX: (Math.random() * 2 - 1) * spreadX,
+        offsetY: (Math.random() * 2 - 1) * spreadY,
         radius: 0.8 + Math.random() * 1.0,
         color: colors[Math.floor(Math.random() * colors.length)],
         alpha: 0.25 + Math.random() * 0.75,
         phase: Math.random() * Math.PI * 2
-      })
+      });
     }
+
     return particles;
   },
   startSand() {
@@ -72,10 +75,20 @@ Page({
   drawSand() {
     const {ctx,width,height,particles} = this.sandScene;
     const centerX = width / 2;
-    const centerY = height * 0.45;
+    const centerY = height * 0.475;
     const time = Date.now() / 1000;
 
-    const scale = 0.7 + Math.sin(time * 1.4) * 0.3;
+    // 自动缩放
+    //const scale = 0.7 + Math.sin(time * 1.4) * 0.3;
+
+    const session = this.handSession;
+    if(session && session.state === 1) {
+      session.getVKFrame(320,320);
+    }
+    const previouScale = this.sandScale || 1;
+    const targetSandScale = this.targetSandScale || 1;
+    const scale = previouScale + (targetSandScale - previouScale) * 0.2;
+    this.sandScale = scale;
 
     ctx.clearRect(0,0,width,height);
 
@@ -94,5 +107,66 @@ Page({
     }
     ctx.globalAlpha = 1;
 
+  },
+  startHandTracking() {
+    if(this.handSession || typeof wx.createVKSession != 'function') {
+      return;
+    }
+    const session = wx.createVKSession({
+      track: {hand:{mode:1}}
+    });
+
+    this.handSession = session;
+
+    // 短暂丢失手部时，保留最后一次有效的收放比例。
+    session.on('updateAnchors', (anchors) => {
+      const points = anchors[0]?.points;
+      if (!points || points.length < 18) {
+        return;
+      }
+
+      const thumb = points[4];
+      const index = points[8];
+      const pinchDistance = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+      const palmWidth = Math.hypot(points[5].x - points[17].x, points[5].y - points[17].y);
+      const ratio = pinchDistance / palmWidth;
+      const minScale = 0.2;
+      if (!Number.isFinite(ratio)) {
+        return;
+      }
+
+      // 捏紧后留一点余量，防止指尖坐标轻微抖动就散开。
+      if (this.targetSandScale === minScale && ratio < 0.25) {
+        return;
+      }
+
+      const openness = Math.max(0, Math.min(1, (ratio - 0.15) / 0.6));
+      this.targetSandScale = minScale + openness * (1 - minScale);
+    });
+
+    session.start((status) => {
+      if(this.handSession != session) {
+        return;
+      }
+      if(status) {
+        console.warn('手部检测启动失败',status);
+        this.stopHandTracking();
+        return;
+      }
+
+      const config = session.config;
+      // 前置镜头
+      config.cameraPosition = 1;
+      session.config = config;
+    })
+  },
+
+  stopHandTracking() {
+    if(this.handSession) {
+      this.handSession.destroy();
+      this.handSession = null;
+    }
+    this.targetSandScale = 1;
   }
+
 });
